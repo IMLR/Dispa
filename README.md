@@ -1,6 +1,6 @@
 # Dispa
 
-Dispa is a macOS menu bar app that helps you line up your Mac’s built-in display with an external monitor so the pointer crosses at the same physical point on both screens.
+Dispa is a macOS menu bar app that helps you line up your Mac’s built-in display with an external monitor at a point you choose. Once aligned, Dispa leaves all pointer movement to macOS.
 
 ## Build and launch
 

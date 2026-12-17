@@ -77,11 +77,12 @@ final class CrossScreenOverlayController {
         return true
     }
 
-    func closeOverlays() {
+    func closeOverlays(restorePointer: Bool = true) {
         if let eventMonitor { NSEvent.removeMonitor(eventMonitor) }
         eventMonitor = nil
         scrollRemainder = 0
-        if let origin = pointerOrigin, let screen = viewModel.displays.first(where: { $0.id == origin.id }) {
+        if restorePointer, let origin = pointerOrigin,
+           let screen = viewModel.displays.first(where: { $0.id == origin.id }) {
             let point = CGPoint(x: screen.bounds.minX + origin.local.x, y: screen.bounds.minY + origin.local.y)
             if screen.bounds.contains(point) { CGWarpMouseCursorPosition(point) }
         }

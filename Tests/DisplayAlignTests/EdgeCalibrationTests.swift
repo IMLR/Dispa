@@ -59,11 +59,10 @@ final class EdgeCalibrationTests: XCTestCase {
         XCTAssertEqual(pair.positions.target, CGPoint(x: 1728, y: -531))
         a.bounds.origin = pair.positions.reference
         b.bounds.origin = pair.positions.target
-        let mapping = try XCTUnwrap(SeamMapping(reference: a, target: b, spec: saved))
-        let crossing = try XCTUnwrap(mapping.correctedCrossing(from: CGPoint(x: 1726, y: 335),
-                                                               to: CGPoint(x: 1730, y: 335)))
-        let expected = 279 + (335 - 279.25) * b.pointsPerMMY / a.pointsPerMMY
-        XCTAssertEqual(crossing.y, expected, accuracy: 0.001)
+        XCTAssertTrue(VisualAlignment(reference: a, target: b, spec: saved).matchesLayout)
+        // Align the chosen points using only the integer display origins.
+        XCTAssertEqual(a.bounds.minY + saved.referenceAnchor * a.bounds.height,
+                       b.bounds.minY + saved.targetAnchor * b.bounds.height, accuracy: 0.5)
     }
 
     func testOnlyValidClickCommitsAndDownPositionIsPreserved() {

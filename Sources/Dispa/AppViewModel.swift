@@ -10,7 +10,6 @@ final class AppViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var statusMessage = ""
     @Published private var calibratedSpec: AlignmentSpec?
-    private var correctionTask: Task<Void, Never>?
     private lazy var controller = CrossScreenOverlayController(viewModel: self)
     private var pairKey: String?
 
@@ -36,7 +35,7 @@ final class AppViewModel: ObservableObject {
         guard live != displays || key != pairKey else { return }
         let interrupted = edgeCalibration != nil
         if interrupted { cancelOverlayAndRestore() }
-        stopCorrection()
+        calibratedSpec = nil
         statusMessage = ""
         errorMessage = interrupted ? "Displays changed. Start alignment again." : nil
         displays = live
@@ -73,7 +72,6 @@ final class AppViewModel: ObservableObject {
     func start() {
         guard edgeCalibration == nil, ready(), let target = targetDisplay else { return }
         errorMessage = nil
-        correctionTask?.cancel()
         edgeCalibration = EdgeCalibration(size: target.bounds.size)
         if !controller.showOverlays() {
             cancelOverlayAndRestore()
@@ -86,7 +84,6 @@ final class AppViewModel: ObservableObject {
         controller.closeOverlays()
         edgeCalibration = nil
         errorMessage = nil
-        setCorrection(true)
     }
 
     func confirmAndCloseOverlay() {
@@ -107,15 +104,19 @@ final class AppViewModel: ObservableObject {
             if moving.bounds.origin != origin {
                 displays = try displayManager.applyOrigin(origin, to: moving, allDisplays: displays)
             }
-            stopCorrection()
-            cancelOverlayAndRestore()
+            // A successful alignment only changes the display origins. Leave
+            // pointer movement to macOS, including when the overlay closes.
+            if edgeCalibration != nil {
+                controller.closeOverlays(restorePointer: false)
+                edgeCalibration = nil
+            }
             guard referenceDisplay?.bounds.origin == positions.reference,
                   targetDisplay?.bounds.origin == positions.target else {
+                calibratedSpec = nil
                 errorMessage = "macOS applied a different layout. Try again."
                 return
             }
             calibratedSpec = spec
-            setCorrection(true)
             errorMessage = nil
             statusMessage = "Aligned · \(spec.macPosition.macPositionLabel)"
         } catch { errorMessage = error.localizedDescription }
@@ -125,45 +126,11 @@ final class AppViewModel: ObservableObject {
         guard ready() else { return }
         do {
             if let restored = try displayManager.undoLastChange(includeSimulated: false) {
-                stopCorrection()
+                calibratedSpec = nil
                 displays = restored
                 errorMessage = nil
                 statusMessage = "Previous layout restored."
             }
         } catch { errorMessage = error.localizedDescription }
-    }
-
-    private func stopCorrection() {
-        setCorrection(false)
-        calibratedSpec = nil
-    }
-
-    func setCorrection(_ enabled: Bool) {
-        correctionTask?.cancel()
-        guard enabled, let ref = referenceDisplay, let target = targetDisplay, let aligned = calibratedSpec,
-              let mapping = SeamMapping(reference: ref, target: target, spec: aligned) else { return }
-        correctionTask = Task { [weak self] in
-            var previous: CGPoint?
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(8))
-                guard !Task.isCancelled, let self else { return }
-                guard CGDisplayBounds(ref.id) == ref.bounds, CGDisplayBounds(target.id) == target.bounds else {
-                    self.stopCorrection()
-                    return
-                }
-                guard NSEvent.pressedMouseButtons == 0, let current = CGEvent(source: nil)?.location else {
-                    previous = nil
-                    continue
-                }
-                if let previousPoint = previous, let point = mapping.correctedCrossing(from: previousPoint, to: current) {
-                    guard CGWarpMouseCursorPosition(point) == .success else {
-                        self.errorMessage = "Could not move the pointer. Correction is off."
-                        self.setCorrection(false)
-                        return
-                    }
-                    previous = point
-                } else { previous = current }
-            }
-        }
     }
 }
