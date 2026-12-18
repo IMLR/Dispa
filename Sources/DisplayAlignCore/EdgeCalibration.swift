@@ -74,8 +74,7 @@ public struct EdgeCalibration: Equatable, Sendable {
     /// Fractions are invariant to logical resolution changes. Refuse a layout
     /// if the system's minimum shared edge would silently move the chosen line.
     public static func canApply(_ spec: AlignmentSpec, reference: DisplayInfo, target: DisplayInfo) -> Bool {
-        guard reference.isBuiltIn, !target.isBuiltIn, reference.id != target.id,
-              !reference.isSimulated, !target.isSimulated, reference.isMain != target.isMain,
+        guard reference.id != target.id, !reference.isSimulated, !target.isSimulated,
               (0...1).contains(spec.referenceAnchor), (0...1).contains(spec.targetAnchor),
               [reference, target].allSatisfy({ $0.bounds.width > 0 && $0.bounds.height > 0 }) else { return false }
         let pair = VisualAlignment(reference: reference, target: target, spec: spec)

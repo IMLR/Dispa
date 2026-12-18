@@ -1,6 +1,6 @@
 # Dispa
 
-Dispa is a macOS menu bar app that helps you line up your Mac’s built-in display with an external monitor at a point you choose. Once aligned, Dispa leaves all pointer movement to macOS.
+Dispa is a macOS menu bar app that helps you line up your Mac’s built-in display with one or more external monitors at a point you choose. Once aligned, Dispa leaves all pointer movement to macOS.
 
 ## Build and launch
 
@@ -24,13 +24,14 @@ For later launches, double-click **Dispa.app** in the **build** folder or run `o
 
 ## Align your displays
 
-1. Connect one external monitor. In **System Settings → Displays**, choose **Extended display** and turn off mirroring.
-2. Click **Align**. Move the pointer to the edge of the external monitor closest to your Mac.
-3. Match the guide on the external monitor to the crosshair on your Mac. Use the arrow keys or scroll to move the crosshair. Press **Space** to center it.
-4. Click to apply the layout or press **Esc** to cancel. Use **Undo** in the main window to restore the previous layout.
+1. Connect your external monitors. In **System Settings → Displays**, choose **Extended display**, turn off mirroring, and arrange the displays roughly where they sit on your desk.
+2. With more than one monitor, pick the pair of neighbouring displays under the title. Dispa aligns each pair outwards from your Mac, and displays beyond the moved one move with it.
+3. Click **Align**. Move the pointer to the edge of the external monitor closest to your Mac.
+4. Match the guide on the external monitor to the crosshair on your Mac. Use the arrow keys or scroll to move the crosshair. Press **Space** to center it.
+5. Click to apply the layout or press **Esc** to cancel. Use **Undo** in the main window to restore the previous layout.
 
 ## Save and reuse a layout
 
-Under **Mac Position**, click **Click to save** on the highlighted card. The labels describe where your **Mac** sits relative to the monitor. For example, choose **Below** when the monitor is above your Mac.
+Under **Mac Position** (or the reference monitor’s name for a monitor pair), click **Click to save** on the highlighted card. The labels describe where your **Mac** sits relative to the monitor. For example, choose **Below** when the monitor is above your Mac.
 
 Dispa remembers one layout each for **Left**, **Below**, and **Right**. When you reconnect the monitor, click a saved card to apply it.

@@ -153,21 +153,30 @@ public final class DisplayManager {
             return fetchDisplays(includeSimulatedIfSingle: true)
         }
 
+        return try applyOrigins([target.id: newOrigin], allDisplays: allDisplays,
+                                saveUndoLabel: saveUndoLabel, temporary: temporary)
+    }
+
+    /// Move several physical displays in one configuration transaction.
+    @discardableResult
+    public func applyOrigins(
+        _ origins: [UInt32: CGPoint],
+        allDisplays: [DisplayInfo],
+        saveUndoLabel: String? = "Previous layout",
+        temporary: Bool = false
+    ) throws -> [DisplayInfo] {
         var config: CGDisplayConfigRef?
         let beginErr = CGBeginDisplayConfiguration(&config)
         guard beginErr == .success, let cfg = config else {
             throw DisplayManagerError.configurationBeginFailed(beginErr)
         }
 
-        let originErr = CGConfigureDisplayOrigin(
-            cfg,
-            target.id,
-            Int32(newOrigin.x.rounded()),
-            Int32(newOrigin.y.rounded())
-        )
-        guard originErr == .success else {
-            CGCancelDisplayConfiguration(cfg)
-            throw DisplayManagerError.configurationOriginFailed(originErr)
+        for (id, origin) in origins {
+            let originErr = CGConfigureDisplayOrigin(cfg, id, Int32(origin.x.rounded()), Int32(origin.y.rounded()))
+            guard originErr == .success else {
+                CGCancelDisplayConfiguration(cfg)
+                throw DisplayManagerError.configurationOriginFailed(originErr)
+            }
         }
 
         let completeErr = CGCompleteDisplayConfiguration(cfg, temporary ? .forAppOnly : .permanently)
@@ -175,7 +184,9 @@ public final class DisplayManager {
             throw DisplayManagerError.configurationCompleteFailed(completeErr)
         }
 
-        recordSuccess()
+        if !temporary, let label = saveUndoLabel {
+            remember(captureSnapshot(from: allDisplays, label: label))
+        }
         return fetchPhysicalDisplays()
     }
 

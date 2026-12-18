@@ -5,6 +5,8 @@ import DisplayAlignCore
 final class AppViewModel: ObservableObject {
     private let displayManager = DisplayManager()
     @Published private(set) var displays: [DisplayInfo] = []
+    @Published private(set) var pairs: [DisplayPair] = []
+    @Published private(set) var pair: DisplayPair?
     @Published private(set) var memory: LayoutMemory?
     @Published var edgeCalibration: EdgeCalibration?
     @Published var errorMessage: String?
@@ -13,41 +15,52 @@ final class AppViewModel: ObservableObject {
     private lazy var controller = CrossScreenOverlayController(viewModel: self)
     private var pairKey: String?
 
-    var referenceDisplay: DisplayInfo? { displays.first { $0.isBuiltIn } }
-    var targetDisplay: DisplayInfo? { displays.first { !$0.isBuiltIn } }
+    var referenceDisplay: DisplayInfo? { pair?.reference }
+    var targetDisplay: DisplayInfo? { pair?.target }
+    var referenceName: String {
+        guard let reference = referenceDisplay, !reference.isBuiltIn else { return "Mac" }
+        return reference.name
+    }
     var canUndo: Bool { !displayManager.undoStack.isEmpty }
     var current: AlignmentSpec? {
         guard memory != nil, let a = referenceDisplay, let b = targetDisplay else { return nil }
         return calibratedSpec ?? AlignmentGeometry.inferSpec(reference: a, target: b)
     }
 
-    func refresh() {
+    func refresh() { load(selecting: pair?.id) }
+
+    func select(_ id: String) {
+        guard edgeCalibration == nil, id != pair?.id else { return }
+        load(selecting: id)
+    }
+
+    private func load(selecting id: String?) {
         let live = displayManager.fetchPhysicalDisplays()
-        let key: String? = {
-            guard live.count == 2, let a = live.first(where: { $0.isBuiltIn }),
-                  let b = live.first(where: { !$0.isBuiltIn }), a.isMain != b.isMain,
-                  live.allSatisfy({ CGDisplayIsInMirrorSet($0.id) == 0 }) else { return nil }
-            return [a,b].map { screen in
-                let id = screen.id
-                return "\(CGDisplayVendorNumber(id))-\(CGDisplayModelNumber(id))-\(CGDisplaySerialNumber(id))-\(Int(CGDisplayRotation(id)))"
-            }.joined(separator: ".")
-        }()
-        guard live != displays || key != pairKey else { return }
+        let extended = live.allSatisfy { CGDisplayIsInMirrorSet($0.id) == 0 }
+        let found = extended ? DisplayArrangement.pairs(in: live) : []
+        let chosen = found.first { $0.id == id } ?? found.first
+        let key = chosen.map { [$0.reference, $0.target].map { screen in
+            let id = screen.id
+            return "\(CGDisplayVendorNumber(id))-\(CGDisplayModelNumber(id))-\(CGDisplaySerialNumber(id))-\(Int(CGDisplayRotation(id)))"
+        }.joined(separator: ".") }
+        guard live != displays || chosen != pair || key != pairKey else { return }
         let interrupted = edgeCalibration != nil
         if interrupted { cancelOverlayAndRestore() }
         calibratedSpec = nil
         statusMessage = ""
         errorMessage = interrupted ? "Displays changed. Start alignment again." : nil
         displays = live
+        pairs = found
+        pair = chosen
         pairKey = key
         memory = key.map { LayoutMemory(pair: $0) }
     }
 
     private func ready() -> Bool {
         let before = displays
-        let key = pairKey
+        let selected = pair
         refresh()
-        return memory != nil && before == displays && key == pairKey
+        return memory != nil && before == displays && selected == pair
     }
 
     func save() {
@@ -60,7 +73,7 @@ final class AppViewModel: ObservableObject {
         do {
             try memory?.save(spec)
             errorMessage = nil
-            statusMessage = "Saved · \(spec.macPosition.macPositionLabel)"
+            statusMessage = "Saved · \(spec.macPosition.positionLabel(of: referenceName))"
         } catch { errorMessage = error.localizedDescription }
     }
 
@@ -97,12 +110,12 @@ final class AppViewModel: ObservableObject {
             errorMessage = "Too little overlap. Move the guide and try again."
             return
         }
-        let positions = VisualAlignment(reference: a, target: b, spec: spec).positions
-        let moving = b.isMain ? a : b
-        let origin = b.isMain ? positions.reference : positions.target
+        let moves = DisplayArrangement.moves(for: VisualAlignment(reference: a, target: b, spec: spec), in: displays)
+        var expected = Dictionary(uniqueKeysWithValues: displays.map { ($0.id, $0.bounds.origin) })
+        expected.merge(moves) { $1 }
         do {
-            if moving.bounds.origin != origin {
-                displays = try displayManager.applyOrigin(origin, to: moving, allDisplays: displays)
+            if !moves.isEmpty {
+                try displayManager.applyOrigins(moves, allDisplays: displays)
             }
             // A successful alignment only changes the display origins. Leave
             // pointer movement to macOS, including when the overlay closes.
@@ -110,24 +123,24 @@ final class AppViewModel: ObservableObject {
                 controller.closeOverlays(restorePointer: false)
                 edgeCalibration = nil
             }
-            guard referenceDisplay?.bounds.origin == positions.reference,
-                  targetDisplay?.bounds.origin == positions.target else {
+            refresh()
+            guard displays.allSatisfy({ expected[$0.id] == $0.bounds.origin }) else {
                 calibratedSpec = nil
                 errorMessage = "macOS applied a different layout. Try again."
                 return
             }
             calibratedSpec = spec
             errorMessage = nil
-            statusMessage = "Aligned · \(spec.macPosition.macPositionLabel)"
+            statusMessage = "Aligned · \(spec.macPosition.positionLabel(of: referenceName))"
         } catch { errorMessage = error.localizedDescription }
     }
 
     func undo() {
         guard ready() else { return }
         do {
-            if let restored = try displayManager.undoLastChange(includeSimulated: false) {
+            if try displayManager.undoLastChange(includeSimulated: false) != nil {
+                refresh()
                 calibratedSpec = nil
-                displays = restored
                 errorMessage = nil
                 statusMessage = "Previous layout restored."
             }

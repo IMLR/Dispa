@@ -46,12 +46,17 @@ public struct VisualAlignment {
         return next.settingOffset(next.offset)
     }
 
-    public var positions: (reference: CGPoint, target: CGPoint) {
+    /// Target origin relative to the reference origin.
+    public var relativeOrigin: CGPoint {
         // Round the relative offset once, independently of desktop origin.
         // This keeps half-point centre presets stable when the external is main.
         var local = reference
         local.bounds.origin = .zero
-        let point = AlignmentGeometry.computeOrigin(reference: local, target: target, spec: spec)
+        return AlignmentGeometry.computeOrigin(reference: local, target: target, spec: spec)
+    }
+
+    public var positions: (reference: CGPoint, target: CGPoint) {
+        let point = relativeOrigin
         if target.isMain {
             return (CGPoint(x: -point.x, y: -point.y), .zero)
         }

@@ -7,17 +7,28 @@ struct ContentView: View {
 
     private var positionHint: String {
         guard let position = model.current?.macPosition else { return "Connect a display to save a layout." }
-        if position == .top { return "Mac above the display. Only Left, Below and Right can be saved." }
-        return position.macPositionLabel
+        let label = position.positionLabel(of: model.referenceName)
+        if position == .top { return "\(label). Only Left, Below and Right can be saved." }
+        return label
+    }
+
+    private func title(_ pair: DisplayPair) -> String {
+        (pair.reference.isBuiltIn ? "Mac" : pair.reference.name) + "  ·  " + pair.target.name
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Align Displays").font(.title.bold())
-                Text(model.memory == nil ? "Connect one external display in extended mode." :
-                     "Mac  ·  " + (model.targetDisplay?.name ?? "External Display"))
-                    .lineLimit(1).foregroundStyle(.secondary)
+                if model.pairs.count > 1, let pair = model.pair {
+                    Picker(selection: Binding(get: { pair.id }, set: model.select)) {
+                        ForEach(model.pairs) { Text(title($0)).tag($0.id) }
+                    } label: { EmptyView() }
+                        .pickerStyle(.menu).labelsHidden().fixedSize()
+                } else {
+                    Text(model.pair.map(title) ?? "Connect an external display in extended mode.")
+                        .lineLimit(1).foregroundStyle(.secondary)
+                }
             }
             Button(action: model.start) {
                 Label("Align", systemImage: "scope")
@@ -32,7 +43,7 @@ struct ContentView: View {
             .opacity(model.memory == nil ? 0.4 : 1)
             Divider()
             HStack {
-                Text("Mac Position").font(.headline)
+                Text("\(model.referenceName) Position").font(.headline).lineLimit(1)
                 Spacer()
                 if let current = model.current,
                    let stored = model.memory?.layouts[current.macPosition], stored != current {

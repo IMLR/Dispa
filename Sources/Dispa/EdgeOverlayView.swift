@@ -63,16 +63,16 @@ struct EdgeOverlayView: View {
                         }
                     }
                     VStack(spacing: 13) {
-                        Text(reference ? "Mac  ·  \(Int((anchor * 100).rounded()))%" : model.targetDisplay?.name ?? "External Display")
+                        Text(reference ? "\(model.referenceName)  ·  \(Int((anchor * 100).rounded()))%" : model.targetDisplay?.name ?? "External Display")
                             .foregroundStyle(tint).font(.headline)
                         if reference {
                             Text("Line up the guide on the other display with the crosshair.")
                         } else if let selection {
-                            Label("\(selection.macPosition.macPositionLabel) · Click to confirm", systemImage: selection.macPosition.arrow)
+                            Label("\(selection.macPosition.positionLabel(of: model.referenceName)) · Click to confirm", systemImage: selection.macPosition.arrow)
                         } else if session.hit == .corner {
                             Text("Move away from the corner to select an edge.").foregroundStyle(.white)
                         } else {
-                            Text("Move the pointer to the edge nearest your Mac.")
+                            Text("Move the pointer to the edge nearest \(model.referenceDisplay?.isBuiltIn == false ? model.referenceName : "your Mac").")
                         }
                         Text("Arrow keys or scroll to move · Space to center · Esc to cancel")
                             .font(.body).foregroundStyle(.secondary)
